@@ -320,6 +320,7 @@ table.t th{background:#f7f8fa;position:sticky;top:62px;cursor:pointer;user-selec
 <div class="modal" id="mSel"><div class="mbox">
   <div class="mhead"><h2>Lista de exercícios · <span id="msCount">0</span> questões</h2><span style="flex:1"></span><button class="btn" id="msClear">Esvaziar</button><button class="btn" data-close>Fechar ✕</button></div>
   <div class="mbody">
+    <p class="help" id="msLocal" style="margin:0 0 10px">A lista fica guardada só neste navegador, neste aparelho. Em outro celular ou computador ela começa vazia.</p>
     <div class="form">
       <label class="full">Título<input type="text" id="pTitle" value="Lista de Exercícios – Questões do ENEM"></label>
       <label>Escola<input type="text" id="pEsc" value="E.E. Profº Djalma Octaviano"></label>
@@ -688,7 +689,7 @@ $('#pData').valueAsDate=new Date();
 $('#openSel').onclick=()=>{renderSel();$('#mSel').classList.add('on')};
 async function renderSel(){
   $('#msCount').textContent=sel.length;
-  const dis=!sel.length; $('#msPDF').disabled=dis; $('#msPPT').disabled=dis;
+  const dis=!sel.length; $('#msPDF').disabled=dis||pdfBusy; $('#msPPT').disabled=dis||$('#msPPT').textContent==='Gerando…';
   if(dis){$('#msList').innerHTML='<div class="empty" style="border:0">Nenhuma questão selecionada ainda.</div>';$('#msResumo').innerHTML='';return}
   $('#msList').innerHTML=sel.map((id,i)=>{const q=byId[id];return `<div class="sl-item"><span class="n">${i+1}</span><div class="th" data-th="${id}"></div><div><b>${label(q)}</b> ${aTag(q)} ${dTag(q.f)} ${bTag(q.b)}<div style="font-size:12px;color:var(--muted)">${escH(q.t)} — ${escH(q.c)}</div></div><div class="ctl"><button title="Subir" data-mv="${i}" data-d="-1">↑</button><button title="Descer" data-mv="${i}" data-d="1">↓</button><button title="Remover" data-rm="${id}">✕</button></div></div>`}).join('');
   $$('[data-mv]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mv,j=i+ +b.dataset.d;if(j<0||j>=sel.length)return;[sel[i],sel[j]]=[sel[j],sel[i]];saveSel();renderSel()});
@@ -711,9 +712,13 @@ async function loadAllSel(withRes){
 }
 
 /* PDF */
+var pdfBusy=false;
+function pdfDone(){ pdfBusy=false; const b=$('#msPDF'); b.textContent='Gerar PDF'; b.disabled=!sel.length; }
+window.addEventListener('afterprint',()=>{ if(pdfBusy) pdfDone(); });
 $('#msPDF').onclick=async()=>{
-  if(!sel.length) return;
-  try{ await loadAllSel($('#pRes').checked||$('#pGab').value==='teacher'); }catch(e){ toast(e.message); progress(null); return; }
+  if(!sel.length||pdfBusy) return;
+  const pb=$('#msPDF'); pdfBusy=true; pb.disabled=true; pb.textContent='Gerando…';
+  try{ await loadAllSel($('#pRes').checked||$('#pGab').value==='teacher'); }catch(e){ toast(e.message); progress(null); pdfDone(); return; }
   const cols=$('#pCols').value, gab=$('#pGab').value, opt=hlOpts();
   const d=$('#pData').value?new Date($('#pData').value+'T12:00').toLocaleDateString('pt-BR'):'';
   const anyHl=opt.cmd||opt.crit||opt.key||opt.num||opt.cus.length;
@@ -742,11 +747,11 @@ $('#msPDF').onclick=async()=>{
   $('#print').innerHTML=h; progress(0.9);
   const imgs=[...$('#print').querySelectorAll('img')];
   await Promise.all(imgs.map(im=>im.complete?1:new Promise(r=>{im.onload=im.onerror=r})));
-  progress(null); setTimeout(()=>window.print(),150);
+  progress(null); setTimeout(()=>{ try{ window.print(); }finally{ setTimeout(()=>{ if(pdfBusy) pdfDone(); },1500); } },150);
 };
 
 /* APRESENTAÇÃO */
-function toPng(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0); try{res(c.toDataURL('image/png'))}catch(e){rej(e)} }; im.onerror=()=>rej(new Error('Falha ao carregar uma imagem da questão. Tente de novo.')); im.src=src; }); }
+function toPng(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0); try{res(c.toDataURL('image/jpeg',0.88))}catch(e){rej(e)} }; im.onerror=()=>rej(new Error('Falha ao carregar uma imagem da questão. Tente de novo.')); im.src=src; }); }
 function plain(s){ return String(s||'').replace(/\[\/?(ANS|ANUL|ETNO)\]/g,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/\*(.+?)\*/g,'$1').replace(/^## /gm,'').trim(); }
 $('#msPPT').onclick=async()=>{
   if(!sel.length) return;
