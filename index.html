@@ -423,7 +423,7 @@ Q.forEach(q=>q._s = norm([q.id,q.d,q.t,q.c,AREA[q.a],BLOOM[q.b],DIF[q.f]].join('
 const CH = {}, CHP = {}, RS = {}, RSP = {};
 window.BQ_CHUNK = (name,data)=>{ CH[name]=data; if(CHP[name]) CHP[name].res(data); };
 window.BQ_RES = (name,data)=>{ RS[name]=data; if(RSP[name]) RSP[name].res(data); };
-const BQ_VER='202612110903';
+const BQ_VER='202612110951';
 function inject(src){ const s=document.createElement('script'); s.src=src+'?v='+BQ_VER; s.async=true; document.head.appendChild(s); return s; }
 function loadScript(src,tries=3){ return new Promise((ok,fail)=>{ let n=0; const go=()=>{ const s=inject(src); s.onload=()=>ok(); s.onerror=()=>{ s.remove(); if(++n<tries) setTimeout(go,800*n); else fail(new Error('Sem conexão com o servidor. Verifique a internet e tente de novo.')); }; }; go(); }); }
 function loadChunk(name){
